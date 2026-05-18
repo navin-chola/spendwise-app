@@ -1,0 +1,126 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512">
+  <defs>
+    <!-- Background gradient - deep navy to indigo -->
+    <linearGradient id="bgGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" style="stop-color:#1a1a2e"/>
+      <stop offset="100%" style="stop-color:#0f0f1a"/>
+    </linearGradient>
+
+    <!-- Coin gradient - gold -->
+    <linearGradient id="coinGrad" x1="20%" y1="10%" x2="80%" y2="90%">
+      <stop offset="0%" style="stop-color:#fde68a"/>
+      <stop offset="40%" style="stop-color:#f59e0b"/>
+      <stop offset="100%" style="stop-color:#b45309"/>
+    </linearGradient>
+
+    <!-- Coin shine -->
+    <linearGradient id="shineGrad" x1="0%" y1="0%" x2="60%" y2="100%">
+      <stop offset="0%" style="stop-color:#ffffff;stop-opacity:0.25"/>
+      <stop offset="100%" style="stop-color:#ffffff;stop-opacity:0"/>
+    </linearGradient>
+
+    <!-- Arrow gradient - indigo to violet -->
+    <linearGradient id="arrowGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" style="stop-color:#a5b4fc"/>
+      <stop offset="100%" style="stop-color:#7c3aed"/>
+    </linearGradient>
+
+    <!-- Glow filter -->
+    <filter id="glow" x="-20%" y="-20%" width="140%" height="140%">
+      <feGaussianBlur stdDeviation="8" result="coloredBlur"/>
+      <feMerge>
+        <feMergeNode in="coloredBlur"/>
+        <feMergeNode in="SourceGraphic"/>
+      </feMerge>
+    </filter>
+
+    <!-- Soft shadow -->
+    <filter id="shadow" x="-10%" y="-10%" width="120%" height="130%">
+      <feDropShadow dx="0" dy="8" stdDeviation="16" flood-color="#000000" flood-opacity="0.5"/>
+    </filter>
+
+    <!-- Inner glow for arrow -->
+    <filter id="arrowGlow" x="-30%" y="-30%" width="160%" height="160%">
+      <feGaussianBlur stdDeviation="6" result="coloredBlur"/>
+      <feMerge>
+        <feMergeNode in="coloredBlur"/>
+        <feMergeNode in="SourceGraphic"/>
+      </feMerge>
+    </filter>
+
+    <!-- Rounded rect clip -->
+    <clipPath id="roundedClip">
+      <rect width="512" height="512" rx="112" ry="112"/>
+    </clipPath>
+  </defs>
+
+  <!-- Background rounded rect -->
+  <rect width="512" height="512" rx="112" ry="112" fill="url(#bgGrad)"/>
+
+  <!-- Subtle grid pattern -->
+  <g clip-path="url(#roundedClip)" opacity="0.07">
+    <line x1="0" y1="128" x2="512" y2="128" stroke="#6366f1" stroke-width="1"/>
+    <line x1="0" y1="256" x2="512" y2="256" stroke="#6366f1" stroke-width="1"/>
+    <line x1="0" y1="384" x2="512" y2="384" stroke="#6366f1" stroke-width="1"/>
+    <line x1="128" y1="0" x2="128" y2="512" stroke="#6366f1" stroke-width="1"/>
+    <line x1="256" y1="0" x2="256" y2="512" stroke="#6366f1" stroke-width="1"/>
+    <line x1="384" y1="0" x2="384" y2="512" stroke="#6366f1" stroke-width="1"/>
+  </g>
+
+  <!-- Ambient glow circle behind coin -->
+  <circle cx="220" cy="280" r="150" fill="#f59e0b" opacity="0.07"/>
+  <circle cx="320" cy="200" r="100" fill="#6366f1" opacity="0.1"/>
+
+  <!-- Main coin (slightly left-center, tilted feel via shadow offset) -->
+  <g filter="url(#shadow)">
+    <circle cx="210" cy="290" r="148" fill="url(#coinGrad)"/>
+  </g>
+
+  <!-- Coin inner ring -->
+  <circle cx="210" cy="290" r="132" fill="none" stroke="#fde68a" stroke-width="3" opacity="0.4"/>
+  <circle cx="210" cy="290" r="118" fill="none" stroke="#fde68a" stroke-width="1.5" opacity="0.2"/>
+
+  <!-- Coin shine overlay -->
+  <circle cx="210" cy="290" r="148" fill="url(#shineGrad)"/>
+
+  <!-- Rupee symbol ₹ on coin -->
+  <!-- Top horizontal bar -->
+  <rect x="166" y="222" width="88" height="14" rx="7" fill="#7c2d12"/>
+  <!-- Second horizontal bar -->
+  <rect x="166" y="248" width="72" height="14" rx="7" fill="#7c2d12"/>
+  <!-- Vertical stem -->
+  <rect x="166" y="222" width="14" height="116" rx="7" fill="#7c2d12"/>
+  <!-- Diagonal slash line (₹ diagonal) -->
+  <line x1="188" y1="262" x2="246" y2="338" stroke="#7c2d12" stroke-width="14" stroke-linecap="round"/>
+
+  <!-- Arrow: upward trend arrow, top-right area -->
+  <g filter="url(#arrowGlow)">
+    <!-- Arrow shaft -->
+    <rect x="316" y="196" width="20" height="100" rx="10" fill="url(#arrowGrad)"/>
+    <!-- Arrow head -->
+    <polygon points="326,140 292,200 360,200" fill="url(#arrowGrad)"/>
+  </g>
+
+  <!-- Small sparkle dots - decoration -->
+  <circle cx="368" cy="320" r="5" fill="#a5b4fc" opacity="0.7"/>
+  <circle cx="390" cy="356" r="3" fill="#6366f1" opacity="0.5"/>
+  <circle cx="348" cy="356" r="3.5" fill="#c4b5fd" opacity="0.6"/>
+  <circle cx="140" cy="168" r="4" fill="#fde68a" opacity="0.5"/>
+  <circle cx="108" cy="196" r="2.5" fill="#f59e0b" opacity="0.4"/>
+
+  <!-- Bottom label band -->
+  <rect x="0" y="412" width="512" height="100" rx="0" fill="#0a0a14" opacity="0.6" clip-path="url(#roundedClip)"/>
+  <rect x="0" y="448" width="512" height="64" fill="#0a0a14" opacity="0.6" clip-path="url(#roundedClip)"/>
+
+  <!-- App name text -->
+  <text x="256" y="484"
+    font-family="'SF Pro Display', -apple-system, BlinkMacSystemFont, 'Helvetica Neue', sans-serif"
+    font-size="52"
+    font-weight="800"
+    fill="#e2e8f0"
+    text-anchor="middle"
+    letter-spacing="-1">SpendWise</text>
+
+  <!-- Accent underline under text -->
+  <rect x="176" y="494" width="160" height="4" rx="2" fill="url(#arrowGrad)" opacity="0.8"/>
+</svg>
