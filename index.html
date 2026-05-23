@@ -344,6 +344,146 @@
     #toast.error { background: var(--red); }
     #toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
 
+    /* ── Export picker modal ─────────────────────────────── */
+    #export-overlay {
+      display: none;
+      position: fixed;
+      inset: 0;
+      background: rgba(0,0,0,.7);
+      z-index: 150;
+      align-items: flex-end;
+    }
+    #export-overlay.open { display: flex; }
+    #export-modal {
+      background: var(--bg2);
+      border-radius: 24px 24px 0 0;
+      padding: 20px 20px calc(var(--safe-bottom) + 20px);
+      width: 100%;
+      animation: slideUp 0.28s cubic-bezier(.4,0,.2,1);
+      max-height: 92vh;
+      overflow-y: auto;
+    }
+    .export-modal-title { font-size: 17px; font-weight: 800; margin-bottom: 4px; }
+    .export-modal-sub   { font-size: 12px; color: var(--fg2); margin-bottom: 18px; }
+
+    /* Year selector row */
+    .exp-year-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      background: var(--bg3);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 10px 14px;
+      margin-bottom: 16px;
+    }
+    .exp-year-label { font-size: 12px; font-weight: 800; color: var(--fg2); text-transform: uppercase; letter-spacing: 0.5px; }
+    .exp-year-ctrl  { display: flex; align-items: center; gap: 14px; }
+    .exp-year-arrow {
+      background: var(--bg2);
+      border: 1px solid var(--border);
+      color: var(--fg);
+      border-radius: 8px;
+      width: 32px; height: 32px;
+      font-size: 16px;
+      cursor: pointer;
+      display: flex; align-items: center; justify-content: center;
+      transition: background 0.15s;
+    }
+    .exp-year-arrow:active { background: var(--border); }
+    .exp-year-val { font-size: 20px; font-weight: 800; color: var(--accent); min-width: 52px; text-align: center; }
+
+    /* Tab switcher */
+    .exp-tabs { display: flex; gap: 6px; margin-bottom: 16px; }
+    .exp-tab {
+      flex: 1;
+      background: var(--bg3);
+      border: 1px solid var(--border);
+      color: var(--fg2);
+      border-radius: 10px;
+      padding: 10px;
+      font-size: 13px;
+      font-weight: 700;
+      cursor: pointer;
+      text-align: center;
+      transition: all 0.15s;
+    }
+    .exp-tab.active {
+      background: linear-gradient(135deg, var(--accent), var(--accent2));
+      border-color: transparent;
+      color: #fff;
+    }
+
+    /* Month grid */
+    .exp-month-grid {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 8px;
+      margin-bottom: 16px;
+    }
+    .exp-month-btn {
+      background: var(--bg3);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      color: var(--fg2);
+      padding: 12px 6px;
+      font-size: 13px;
+      font-weight: 700;
+      cursor: pointer;
+      text-align: center;
+      transition: all 0.15s;
+      position: relative;
+    }
+    .exp-month-btn.has-data { color: var(--fg); border-color: #6366f144; }
+    .exp-month-btn.selected {
+      background: linear-gradient(135deg, var(--accent), var(--accent2));
+      border-color: transparent;
+      color: #fff;
+    }
+    .exp-month-btn .exp-month-dot {
+      width: 5px; height: 5px; border-radius: 50%;
+      background: var(--accent);
+      position: absolute; top: 6px; right: 8px;
+    }
+    .exp-month-btn.selected .exp-month-dot { background: rgba(255,255,255,0.6); }
+
+    /* Year export card */
+    .exp-year-card {
+      background: var(--bg3);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 16px;
+      margin-bottom: 16px;
+      display: flex;
+      align-items: center;
+      gap: 14px;
+    }
+    .exp-year-card-icon { font-size: 28px; flex-shrink: 0; }
+    .exp-year-card-text { flex: 1; }
+    .exp-year-card-label { font-size: 14px; font-weight: 700; }
+    .exp-year-card-sub   { font-size: 11px; color: var(--fg2); margin-top: 3px; }
+
+    /* Download button */
+    .exp-download-btn {
+      width: 100%;
+      background: linear-gradient(135deg, var(--accent), var(--accent2));
+      color: #fff; border: none; border-radius: 14px;
+      padding: 15px; font-size: 15px; font-weight: 800;
+      cursor: pointer; margin-bottom: 10px;
+      display: flex; align-items: center; justify-content: center; gap: 8px;
+    }
+    .exp-download-btn:disabled { opacity: 0.4; cursor: default; }
+    .export-cancel-btn {
+      width: 100%; background: var(--bg3); border: 1px solid var(--border);
+      color: var(--fg2); border-radius: 14px; padding: 14px;
+      font-size: 15px; font-weight: 700; cursor: pointer;
+    }
+
+    /* ── Date input ──────────────────────────────────────── */
+    .modal-field input[type="date"] {
+      color-scheme: dark;
+    }
+
     /* ── Year mini stats ─────────────────────────────────── */
     .mini-stats { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-bottom: 14px; }
     .mini-stat { background: var(--bg2); border: 1px solid var(--border); border-radius: 12px; padding: 12px; }
@@ -372,7 +512,7 @@
     <div class="txn-section">
       <div class="txn-section-header">
         <div class="txn-section-title">📋 Transactions</div>
-        <button class="export-btn" onclick="exportToExcel()">⬇ Export Excel</button>
+        <button class="export-btn" onclick="openExportPicker()">⬇ Export Excel</button>
       </div>
       <div class="txn-list" id="txn-list"></div>
     </div>
@@ -505,7 +645,7 @@
             <div class="sr-label">Export all transactions to Excel</div>
             <div class="sr-sub">Downloads an .xlsx with Date, Description, Category, Amount</div>
           </div>
-          <button class="test-btn" onclick="exportToExcel()">Export</button>
+          <button class="test-btn" onclick="openExportPicker()">Export</button>
         </div>
       </div>
     </div>
@@ -559,6 +699,10 @@
     <div class="modal-handle"></div>
     <div class="modal-title">Add Expense</div>
     <div class="modal-field">
+      <label>Date</label>
+      <input id="m-date" type="date" onchange="syncMonthFromDate()"/>
+    </div>
+    <div class="modal-field">
       <label>Month</label>
       <select id="m-month"></select>
     </div>
@@ -578,6 +722,53 @@
       <button class="modal-cancel" onclick="closeModal()">Cancel</button>
       <button class="modal-submit" onclick="submitExpense()">Add Expense</button>
     </div>
+  </div>
+</div>
+
+<!-- Export Picker -->
+<div id="export-overlay" onclick="closeExportOutside(event)">
+  <div id="export-modal">
+    <div class="modal-handle"></div>
+    <div class="export-modal-title">Export to Excel</div>
+    <div class="export-modal-sub">Select the year and period to download</div>
+
+    <!-- Year selector -->
+    <div class="exp-year-row">
+      <div class="exp-year-label">Year</div>
+      <div class="exp-year-ctrl">
+        <button class="exp-year-arrow" onclick="changeExportYear(-1)">‹</button>
+        <div class="exp-year-val" id="exp-year-val">2025</div>
+        <button class="exp-year-arrow" onclick="changeExportYear(1)">›</button>
+      </div>
+    </div>
+
+    <!-- Monthly / Full Year tabs -->
+    <div class="exp-tabs">
+      <button class="exp-tab active" id="exp-tab-month" onclick="switchExpTab('month')">📅 Monthly</button>
+      <button class="exp-tab"        id="exp-tab-year"  onclick="switchExpTab('year')">📊 Full Year</button>
+    </div>
+
+    <!-- Monthly panel -->
+    <div id="exp-panel-month">
+      <div class="exp-month-grid" id="exp-month-grid"></div>
+      <button class="exp-download-btn" id="exp-month-dl-btn" onclick="doExportMonth()">
+        ⬇ Download Month Statement
+      </button>
+    </div>
+
+    <!-- Full Year panel -->
+    <div id="exp-panel-year" style="display:none">
+      <div class="exp-year-card">
+        <div class="exp-year-card-icon">📊</div>
+        <div class="exp-year-card-text">
+          <div class="exp-year-card-label" id="exp-year-card-label">Full Year 2025</div>
+          <div class="exp-year-card-sub">All transactions · Month-wise sheets · Category matrix</div>
+        </div>
+      </div>
+      <button class="exp-download-btn" onclick="doExportYear()">⬇ Download Year Statement</button>
+    </div>
+
+    <button class="export-cancel-btn" onclick="closeExportPicker()">Cancel</button>
   </div>
 </div>
 
@@ -843,56 +1034,161 @@ function escHtml(s) {
 
 // ── Export to Excel ───────────────────────────────────────────────────────────
 
-function exportToExcel() {
-  const txns = loadTxns();
-  if (!txns.length) { showToast("No transactions to export", "error"); return; }
+let exportYear_val = new Date().getFullYear();
+let exportMonth_val = new Date().getMonth();   // 0-based
+let exportTab_val = "month";
 
+function openExportPicker() {
+  exportYear_val  = new Date().getFullYear();
+  exportMonth_val = currentMonth;
+  exportTab_val   = "month";
+  renderExportPicker();
+  document.getElementById("export-overlay").classList.add("open");
+}
+
+function closeExportPicker() {
+  document.getElementById("export-overlay").classList.remove("open");
+}
+
+function closeExportOutside(e) {
+  if (e.target === document.getElementById("export-overlay")) closeExportPicker();
+}
+
+function changeExportYear(delta) {
+  const minYear = 2020;
+  const maxYear = new Date().getFullYear() + 1;
+  exportYear_val = Math.min(maxYear, Math.max(minYear, exportYear_val + delta));
+  renderExportPicker();
+}
+
+function switchExpTab(tab) {
+  exportTab_val = tab;
+  renderExportPicker();
+}
+
+function selectExportMonth(mi) {
+  exportMonth_val = mi;
+  renderExportPicker();
+}
+
+function renderExportPicker() {
+  // Year value
+  document.getElementById("exp-year-val").textContent = exportYear_val;
+  document.getElementById("exp-year-card-label").textContent = `Full Year ${exportYear_val}`;
+
+  // Tabs
+  document.getElementById("exp-tab-month").classList.toggle("active", exportTab_val === "month");
+  document.getElementById("exp-tab-year").classList.toggle("active",  exportTab_val === "year");
+  document.getElementById("exp-panel-month").style.display = exportTab_val === "month" ? "" : "none";
+  document.getElementById("exp-panel-year").style.display  = exportTab_val === "year"  ? "" : "none";
+
+  // Month grid — show which months have data
+  const allTxns = loadTxns();
+  const grid = document.getElementById("exp-month-grid");
+  grid.innerHTML = MONTHS.map((m, mi) => {
+    const hasTxns = allTxns.some(t => t.monthIndex === mi && txnMatchesYear(t, exportYear_val));
+    const selected = mi === exportMonth_val;
+    return `
+      <button class="exp-month-btn ${selected ? "selected" : hasTxns ? "has-data" : ""}"
+              onclick="selectExportMonth(${mi})">
+        ${hasTxns && !selected ? '<span class="exp-month-dot"></span>' : ""}
+        ${m}
+      </button>`;
+  }).join("");
+
+  // Download button state
+  const hasMonthData = allTxns.some(t => t.monthIndex === exportMonth_val && txnMatchesYear(t, exportYear_val));
+  const dlBtn = document.getElementById("exp-month-dl-btn");
+  dlBtn.disabled = !hasMonthData;
+  dlBtn.textContent = hasMonthData
+    ? `⬇ Download — ${MONTHS[exportMonth_val]} ${exportYear_val}`
+    : `No data for ${MONTHS[exportMonth_val]} ${exportYear_val}`;
+}
+
+function txnMatchesYear(t, year) {
+  // Transactions store a date ISO string; fall back to matching by monthIndex alone
+  // if no date year is available (legacy entries)
+  if (t.date) {
+    const d = new Date(t.date + "T00:00:00");
+    return d.getFullYear() === year;
+  }
+  return year === new Date().getFullYear();
+}
+
+function buildTxnSheet(txns) {
   const rows = [["Date","Description","Category","Amount (₹)"]];
-  // Sort oldest first
   const sorted = [...txns].sort((a,b)=> new Date(a.date) - new Date(b.date));
-  sorted.forEach(t => {
-    rows.push([
-      formatDate(t.date),
-      t.desc || "",
-      t.cat,
-      +t.amount
-    ]);
-  });
-
+  sorted.forEach(t => rows.push([formatDate(t.date), t.desc || "", t.cat, +t.amount]));
+  const total = sorted.reduce((s,t)=>s+t.amount, 0);
+  rows.push(["", "", "TOTAL", total]);
   const ws = XLSX.utils.aoa_to_sheet(rows);
+  ws["!cols"] = [{ wch: 16 }, { wch: 36 }, { wch: 22 }, { wch: 14 }];
+  return { ws, count: sorted.length, total };
+}
 
-  // Column widths
-  ws["!cols"] = [
-    { wch: 16 },  // Date
-    { wch: 36 },  // Description
-    { wch: 22 },  // Category
-    { wch: 14 },  // Amount
-  ];
+function doExportMonth() {
+  closeExportPicker();
+  const allTxns = loadTxns();
+  const txns = allTxns.filter(t => t.monthIndex === exportMonth_val && txnMatchesYear(t, exportYear_val));
+  if (!txns.length) { showToast(`No transactions found`, "error"); return; }
 
-  // Header style (bold) — basic formatting
-  ["A1","B1","C1","D1"].forEach(cell => {
-    if (ws[cell]) {
-      ws[cell].s = { font: { bold: true, name: "Arial" }, fill: { fgColor: { rgb: "1A1A2E" } } };
-    }
-  });
+  const { ws, count } = buildTxnSheet(txns);
+  const wb = XLSX.utils.book_new();
+  XLSX.utils.book_append_sheet(wb, ws, `${MONTHS[exportMonth_val]} ${exportYear_val}`);
+  XLSX.writeFile(wb, `SpendWise_${MONTHS[exportMonth_val]}_${exportYear_val}.xlsx`);
+  showToast(`${MONTHS[exportMonth_val]} ${exportYear_val} exported! 🎉`);
+  logAlert(`📅 Exported ${count} transactions — ${MONTHS[exportMonth_val]} ${exportYear_val}`);
+}
+
+function doExportYear() {
+  closeExportPicker();
+  const allTxns = loadTxns().filter(t => txnMatchesYear(t, exportYear_val));
+  if (!allTxns.length) { showToast(`No transactions for ${exportYear_val}`, "error"); return; }
 
   const wb = XLSX.utils.book_new();
-  XLSX.utils.book_append_sheet(wb, ws, "Transactions");
 
-  // Summary sheet
-  const summary = [["Category","Total Spent (₹)"]];
-  CATS.forEach(c => {
-    const total = MONTHS.reduce((_,__,mi) => _ + (+data.expenses[mi][c.id]||0), 0);
-    if (total > 0) summary.push([c.label, total]);
+  // Sheet 1: All transactions for the year
+  const { ws: wsAll, count } = buildTxnSheet(allTxns);
+  XLSX.utils.book_append_sheet(wb, wsAll, "All Transactions");
+
+  // One sheet per month that has data
+  MONTHS.forEach((m, mi) => {
+    const mTxns = allTxns.filter(t => t.monthIndex === mi);
+    if (!mTxns.length) return;
+    const { ws: wsM } = buildTxnSheet(mTxns);
+    XLSX.utils.book_append_sheet(wb, wsM, m);
   });
-  const ws2 = XLSX.utils.aoa_to_sheet(summary);
-  ws2["!cols"] = [{ wch: 22 }, { wch: 18 }];
-  XLSX.utils.book_append_sheet(wb, ws2, "Category Summary");
 
-  const year = new Date().getFullYear();
-  XLSX.writeFile(wb, `SpendWise_${year}.xlsx`);
-  showToast("Excel exported! 🎉");
-  logAlert(`📊 Exported ${sorted.length} transactions to Excel`);
+  // Category summary: Category × Month matrix
+  const summary = [["Category", ...MONTHS, "Total"]];
+  CATS.forEach(c => {
+    const row = [c.label];
+    let total = 0;
+    MONTHS.forEach((_, mi) => {
+      const v = +data.expenses[mi]?.[c.id] || 0;
+      row.push(v > 0 ? v : "");
+      total += v;
+    });
+    row.push(total);
+    if (total > 0) summary.push(row);
+  });
+  const grand = ["TOTAL"];
+  let grandTotal = 0;
+  MONTHS.forEach((_, mi) => {
+    const v = CATS.reduce((s, c) => s + (+data.expenses[mi]?.[c.id] || 0), 0);
+    grand.push(v > 0 ? v : "");
+    grandTotal += v;
+  });
+  grand.push(grandTotal);
+  summary.push(grand);
+
+  const ws3 = XLSX.utils.aoa_to_sheet(summary);
+  ws3["!cols"] = [{ wch: 22 }, ...Array(12).fill({ wch: 9 }), { wch: 12 }];
+  XLSX.utils.book_append_sheet(wb, ws3, "Category Summary");
+
+  XLSX.writeFile(wb, `SpendWise_${exportYear_val}_Annual.xlsx`);
+  showToast(`${exportYear_val} full year exported! 🎉`);
+  logAlert(`📊 Exported full year ${exportYear_val} — ${count} transactions`);
 }
 
 // ── Budgets ───────────────────────────────────────────────────────────────────
@@ -1096,6 +1392,10 @@ function renderYearTable() {
 // ── Modal ─────────────────────────────────────────────────────────────────────
 
 function openModal() {
+  // Set date to today
+  const todayISO = new Date().toISOString().slice(0,10);
+  document.getElementById("m-date").value = todayISO;
+
   document.getElementById("m-month").innerHTML =
     MONTHS.map((m,i)=>`<option value="${i}" ${i===currentMonth?'selected':''}>${m}</option>`).join("");
   document.getElementById("m-cat").innerHTML =
@@ -1104,6 +1404,13 @@ function openModal() {
   document.getElementById("m-desc").value = "";
   document.getElementById("modal-overlay").classList.add("open");
   setTimeout(()=>document.getElementById("m-desc").focus(), 300);
+}
+
+function syncMonthFromDate() {
+  const val = document.getElementById("m-date").value;
+  if (!val) return;
+  const mi = new Date(val + "T00:00:00").getMonth();
+  document.getElementById("m-month").value = mi;
 }
 
 function closeModal() {
@@ -1120,6 +1427,7 @@ function submitExpense() {
   const mi   = +document.getElementById("m-month").value;
   const cid  = document.getElementById("m-cat").value;
   const desc = document.getElementById("m-desc").value.trim();
+  const dateVal = document.getElementById("m-date").value || new Date().toISOString().slice(0,10);
   const cat  = CATS.find(c=>c.id===cid);
 
   if (!cat) { showToast("Select a valid category","error"); return; }
@@ -1130,9 +1438,8 @@ function submitExpense() {
   data.expenses[mi][cid] = newSpent;
   saveData();
 
-  // Log detailed transaction
-  const today = new Date().toISOString().slice(0,10);
-  addTxn(today, desc || cat.label, cat.label, amount, mi);
+  // Log detailed transaction with user-chosen date
+  addTxn(dateVal, desc || cat.label, cat.label, amount, mi);
 
   closeModal();
   showToast("Expense added! 🎉");
