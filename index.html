@@ -9,11 +9,11 @@
   <meta name="apple-mobile-web-app-title" content="SpendWise"/>
   <meta name="mobile-web-app-capable" content="yes"/>
   <link rel="manifest" href="manifest.json"/>
-  <!-- Apple touch icons (inline SVG via data URI) -->
   <link rel="apple-touch-icon" href="icon.svg"/>
   <link rel="icon" type="image/svg+xml" href="icon.svg"/>
   <title>SpendWise</title>
   <script src="https://cdn.jsdelivr.net/npm/@emailjs/browser@4/dist/email.min.js"></script>
+  <script src="https://cdn.sheetjs.com/xlsx-0.20.2/package/dist/xlsx.full.min.js"></script>
   <style>
     :root {
       --bg:     #0f0f1a;
@@ -96,7 +96,6 @@
 
     /* ── Content ─────────────────────────────────────────── */
     #content { flex: 1; overflow-y: auto; -webkit-overflow-scrolling: touch; }
-
     .tab { display: none; padding: 16px; padding-bottom: 24px; }
     .tab.active { display: block; }
 
@@ -164,6 +163,36 @@
     .progress-track { background: var(--bg3); border-radius: 99px; height: 6px; overflow: hidden; }
     .progress-fill { height: 100%; border-radius: 99px; transition: width 0.5s; }
     .pct-label { text-align: right; font-size: 10px; color: var(--fg2); margin-top: 3px; }
+
+    /* ── Transaction log on dashboard ───────────────────── */
+    .txn-section { margin-top: 20px; }
+    .txn-section-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px; }
+    .txn-section-title { font-size: 13px; font-weight: 800; color: var(--fg2); text-transform: uppercase; letter-spacing: 0.5px; }
+    .export-btn {
+      background: var(--bg3);
+      border: 1px solid var(--border);
+      color: var(--accent);
+      border-radius: 10px;
+      padding: 7px 14px;
+      font-size: 12px;
+      font-weight: 700;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      gap: 5px;
+    }
+    .export-btn:active { opacity: 0.7; }
+    .txn-list { background: var(--bg2); border: 1px solid var(--border); border-radius: 14px; overflow: hidden; }
+    .txn-row { display: flex; align-items: flex-start; gap: 12px; padding: 13px 16px; border-bottom: 1px solid var(--border); }
+    .txn-row:last-child { border-bottom: none; }
+    .txn-icon { font-size: 20px; flex-shrink: 0; margin-top: 1px; }
+    .txn-body { flex: 1; min-width: 0; }
+    .txn-desc { font-size: 13px; font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .txn-meta { font-size: 11px; color: var(--fg2); margin-top: 2px; }
+    .txn-amount { font-size: 14px; font-weight: 800; flex-shrink: 0; color: var(--yellow); }
+    .txn-delete { background: none; border: none; color: var(--fg2); font-size: 16px; cursor: pointer; padding: 0 0 0 8px; flex-shrink: 0; opacity: 0.5; }
+    .txn-delete:active { opacity: 1; color: var(--red); }
+    .txn-empty { padding: 24px 16px; text-align: center; color: var(--fg2); font-size: 13px; }
 
     /* ── Budget inputs ───────────────────────────────────── */
     .budget-card { background: var(--bg2); border: 1px solid var(--border); border-radius: 14px; padding: 14px; margin-bottom: 10px; }
@@ -269,6 +298,19 @@
     .log-msg { color: var(--fg); }
     .log-empty { padding: 20px; text-align: center; color: var(--fg2); font-size: 13px; }
 
+    /* ── Custom categories manager ───────────────────────── */
+    .cat-manager { background: var(--bg2); border: 1px solid var(--border); border-radius: 14px; overflow: hidden; margin-bottom: 10px; }
+    .cat-manage-row { display: flex; align-items: center; padding: 12px 14px; border-bottom: 1px solid var(--border); gap: 10px; }
+    .cat-manage-row:last-child { border-bottom: none; }
+    .cat-color-dot { width: 12px; height: 12px; border-radius: 50%; flex-shrink: 0; }
+    .cat-manage-label { flex: 1; font-size: 14px; font-weight: 600; }
+    .cat-del-btn { background: none; border: none; color: var(--fg2); font-size: 18px; cursor: pointer; padding: 0 4px; opacity: 0.5; }
+    .cat-del-btn:active { opacity: 1; color: var(--red); }
+    .add-cat-row { display: flex; gap: 8px; margin-top: 10px; }
+    .add-cat-row input { flex: 1; background: var(--bg2); border: 1px solid var(--border); border-radius: 12px; padding: 12px 14px; color: var(--fg); font-size: 14px; outline: none; }
+    .add-cat-row input::placeholder { color: var(--fg2); }
+    .add-cat-btn { background: linear-gradient(135deg, var(--accent), var(--accent2)); color: #fff; border: none; border-radius: 12px; padding: 12px 18px; font-size: 14px; font-weight: 700; cursor: pointer; flex-shrink: 0; }
+
     /* ── Alert overlay ───────────────────────────────────── */
     #alert-banner {
       display: none; position: fixed; top: 0; left: 0; right: 0; z-index: 300;
@@ -325,6 +367,15 @@
     <div class="month-scroll" id="month-pills"></div>
     <div class="summary-grid" id="summary-cards"></div>
     <div id="cat-cards"></div>
+
+    <!-- Transaction log -->
+    <div class="txn-section">
+      <div class="txn-section-header">
+        <div class="txn-section-title">📋 Transactions</div>
+        <button class="export-btn" onclick="exportToExcel()">⬇ Export Excel</button>
+      </div>
+      <div class="txn-list" id="txn-list"></div>
+    </div>
   </div>
 
   <!-- BUDGETS TAB -->
@@ -334,11 +385,11 @@
       <div class="budget-total">
         <div>
           <div class="bt-label">Monthly Total</div>
-          <div class="bt-val" id="budget-total-val">$0.00</div>
+          <div class="bt-val" id="budget-total-val">₹0.00</div>
         </div>
         <div>
           <div class="bt-label">Annual Total</div>
-          <div class="bt-val" id="budget-annual-val">$0.00</div>
+          <div class="bt-val" id="budget-annual-val">₹0.00</div>
         </div>
       </div>
       <button class="save-btn" onclick="saveBudgets()">💾  Save Budgets</button>
@@ -347,6 +398,17 @@
 
   <!-- SETTINGS TAB -->
   <div id="tab-settings" class="tab">
+
+    <!-- Custom Categories -->
+    <div class="settings-section">
+      <h3>🏷 Categories</h3>
+      <div class="cat-manager" id="cat-manager-list"></div>
+      <div class="add-cat-row">
+        <input type="text" id="new-cat-input" placeholder="New category name (e.g. 🎮 Gaming)" maxlength="40"
+               onkeydown="if(event.key==='Enter') addCategory()"/>
+        <button class="add-cat-btn" onclick="addCategory()">Add</button>
+      </div>
+    </div>
 
     <div class="howto-card">
       <h4>📧 How to set up email alerts (free)</h4>
@@ -433,12 +495,28 @@
 
     <button class="settings-save-btn" onclick="saveSettings()">💾  Save Settings</button>
 
+    <!-- Data management -->
     <div class="settings-section" style="margin-top:20px">
+      <h3>Data</h3>
+      <div class="settings-card">
+        <div class="settings-row">
+          <div class="sr-icon">⬇</div>
+          <div class="sr-text">
+            <div class="sr-label">Export all transactions to Excel</div>
+            <div class="sr-sub">Downloads an .xlsx with Date, Description, Category, Amount</div>
+          </div>
+          <button class="test-btn" onclick="exportToExcel()">Export</button>
+        </div>
+      </div>
+    </div>
+
+    <div class="settings-section" style="margin-top:4px">
       <h3>Alert History</h3>
       <div id="alert-log-container"></div>
     </div>
   </div>
 
+  <!-- YEARLY TAB -->
   <div id="tab-yearly" class="tab">
     <div id="year-summary-bar" class="summary-grid" style="margin-bottom:14px"></div>
     <div class="cat-scroll" id="cat-pills"></div>
@@ -474,6 +552,8 @@
   <div class="ab-title" id="ab-title">⚠️ Budget Exceeded!</div>
   <div class="ab-body"  id="ab-body"></div>
 </div>
+
+<!-- Add Expense Modal -->
 <div id="modal-overlay" onclick="closeModalOutside(event)">
   <div id="modal">
     <div class="modal-handle"></div>
@@ -487,12 +567,12 @@
       <select id="m-cat"></select>
     </div>
     <div class="modal-field">
-      <label>Amount (₹)</label>
-      <input id="m-amount" type="number" inputmode="decimal" placeholder="0.00" step="0.01"/>
+      <label>Description</label>
+      <input id="m-desc" type="text" placeholder="e.g. Swiggy dinner, Petrol fill-up…"/>
     </div>
     <div class="modal-field">
-      <label>Note (optional)</label>
-      <input id="m-note" type="text" placeholder="What was this for?"/>
+      <label>Amount (₹)</label>
+      <input id="m-amount" type="number" inputmode="decimal" placeholder="0.00" step="0.01"/>
     </div>
     <div class="modal-actions">
       <button class="modal-cancel" onclick="closeModal()">Cancel</button>
@@ -505,26 +585,45 @@
 <div id="toast"></div>
 
 <script>
-// ── Data ─────────────────────────────────────────────────────────────────────
-
-const CATS = [
-  { id:"home",           label:"🏠 Home",            color:"#3B82F6" },
-  { id:"food",           label:"🍽  Food",            color:"#F59E0B" },
-  { id:"utilities",      label:"⚡ Utilities",        color:"#10B981" },
-  { id:"pragyaan",       label:"📚 Pragyaan",         color:"#A855F7" },
+// ── Default categories ────────────────────────────────────────────────────────
+const DEFAULT_CATS = [
+  { id:"home",           label:"🏠 Home",           color:"#3B82F6" },
+  { id:"food",           label:"🍽 Food",            color:"#F59E0B" },
+  { id:"utilities",      label:"⚡ Utilities",       color:"#10B981" },
+  { id:"pragyaan",       label:"📚 Pragyaan",        color:"#A855F7" },
   { id:"healthcare",     label:"🏥 Healthcare",      color:"#EF4444" },
-  { id:"travel",         label:"✈  Travel",          color:"#8B5CF6" },
+  { id:"travel",         label:"✈ Travel",           color:"#8B5CF6" },
   { id:"transportation", label:"🚗 Transportation",  color:"#06B6D4" },
-  { id:"personal",       label:"🧴 Personal",         color:"#EC4899" },
-  { id:"investment",     label:"📈 Investment",       color:"#22C55E" },
+  { id:"personal",       label:"🧴 Personal",        color:"#EC4899" },
+  { id:"investment",     label:"📈 Investment",      color:"#22C55E" },
 ];
+
+const CAT_PALETTE = [
+  "#6366f1","#8b5cf6","#f59e0b","#10b981","#ef4444",
+  "#06b6d4","#ec4899","#22c55e","#3b82f6","#f97316",
+  "#a855f7","#14b8a6","#e11d48","#0ea5e9","#84cc16",
+];
+
 const MONTHS = ["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"];
 
-function emptyData() {
-  return {
-    budgets:  Object.fromEntries(CATS.map(c=>[c.id,0])),
-    expenses: Object.fromEntries(MONTHS.map((_,i)=>[i, Object.fromEntries(CATS.map(c=>[c.id,0]))]))
-  };
+// ── Persistent Storage ────────────────────────────────────────────────────────
+
+function loadCats() {
+  try {
+    const raw = localStorage.getItem("spendwise_cats");
+    if (raw) return JSON.parse(raw);
+  } catch(e) {}
+  return JSON.parse(JSON.stringify(DEFAULT_CATS));
+}
+
+function saveCats(cats) {
+  localStorage.setItem("spendwise_cats", JSON.stringify(cats));
+}
+
+let CATS = loadCats();
+
+function emptyExpenses() {
+  return Object.fromEntries(MONTHS.map((_,i)=>[i, Object.fromEntries(CATS.map(c=>[c.id,0]))]));
 }
 
 function loadData() {
@@ -532,16 +631,45 @@ function loadData() {
     const raw = localStorage.getItem("spendwise_data");
     if (raw) {
       const d = JSON.parse(raw);
-      const base = emptyData();
+      const base = {
+        budgets: Object.fromEntries(CATS.map(c=>[c.id,0])),
+        expenses: emptyExpenses()
+      };
       Object.assign(base.budgets, d.budgets||{});
       for (let i=0;i<12;i++) Object.assign(base.expenses[i], (d.expenses||{})[i]||{});
       return base;
     }
   } catch(e){}
-  return emptyData();
+  return { budgets: Object.fromEntries(CATS.map(c=>[c.id,0])), expenses: emptyExpenses() };
 }
 
 function saveData() { localStorage.setItem("spendwise_data", JSON.stringify(data)); }
+
+// ── Transaction log ───────────────────────────────────────────────────────────
+
+function loadTxns() {
+  try { return JSON.parse(localStorage.getItem("spendwise_txns") || "[]"); } catch(e) { return []; }
+}
+
+function saveTxns(txns) { localStorage.setItem("spendwise_txns", JSON.stringify(txns)); }
+
+function addTxn(date, description, categoryLabel, amount, monthIndex) {
+  const txns = loadTxns();
+  txns.unshift({
+    id: Date.now(),
+    date,        // ISO date string  e.g. "2025-05-23"
+    desc: description,
+    cat: categoryLabel,
+    amount,
+    monthIndex
+  });
+  saveTxns(txns);
+}
+
+function deleteTxn(id) {
+  const txns = loadTxns().filter(t => t.id !== id);
+  saveTxns(txns);
+}
 
 // ── Email / Settings ──────────────────────────────────────────────────────────
 
@@ -562,6 +690,27 @@ function logAlert(msg) {
 }
 
 let cfg = loadSettings();
+let data = loadData();
+let currentTab = "dashboard";
+let currentMonth = new Date().getMonth();
+let currentYearCat = CATS[0]?.id || "";
+
+// ── Helpers ───────────────────────────────────────────────────────────────────
+
+const fmt = n => "₹" + (+n).toLocaleString("en-IN",{minimumFractionDigits:2,maximumFractionDigits:2});
+const pct = (s,b) => b>0 ? Math.min(s/b*100,100) : 0;
+
+function showToast(msg, type="success") {
+  const t = document.getElementById("toast");
+  t.textContent = msg;
+  t.className = type === "error" ? "error show" : "show";
+  clearTimeout(window._toastTimer);
+  window._toastTimer = setTimeout(()=> t.className="", 2500);
+}
+
+function progressBar(value, color) {
+  return `<div class="progress-track"><div class="progress-fill" style="width:${value}%;background:${color}"></div></div>`;
+}
 
 function initEmailJS() {
   if (cfg.pubkey) {
@@ -570,36 +719,447 @@ function initEmailJS() {
 }
 initEmailJS();
 
-async function sendEmailAlert(catLabel, monthName, spent, budget) {
-  if (!cfg.enabled) return;
-  if (!cfg.pubkey || !cfg.service || !cfg.template || !cfg.email) return;
+// ── Tab switching ─────────────────────────────────────────────────────────────
 
-  // one-alert-per-month-per-category guard
-  if (cfg.once) {
-    const key = `spendwise_alerted_${new Date().getFullYear()}_${monthName}_${catLabel}`;
-    if (localStorage.getItem(key)) return;
-    localStorage.setItem(key, "1");
+function showTab(tab) {
+  document.querySelectorAll(".tab").forEach(t=>t.classList.remove("active"));
+  document.querySelectorAll(".nav-btn").forEach(b=>b.classList.remove("active"));
+  document.getElementById("tab-"+tab).classList.add("active");
+  document.getElementById("nav-"+tab).classList.add("active");
+  currentTab = tab;
+  renderTab(tab);
+}
+
+function renderTab(tab) {
+  if (tab==="dashboard") renderDashboard();
+  if (tab==="budgets")   renderBudgets();
+  if (tab==="yearly")    renderYearly();
+  if (tab==="settings")  renderSettings();
+}
+
+// ── Dashboard ─────────────────────────────────────────────────────────────────
+
+function renderDashboard() {
+  const mp = document.getElementById("month-pills");
+  mp.innerHTML = MONTHS.map((m,i)=>
+    `<button class="month-pill ${i===currentMonth?'active':''}" onclick="selectMonth(${i})">${m}</button>`
+  ).join("");
+
+  const ex = data.expenses[currentMonth] || {};
+  const bu = data.budgets || {};
+  const monthBudget = CATS.reduce((s,c)=>s+(+bu[c.id]||0),0);
+  const monthSpent  = CATS.reduce((s,c)=>s+(+ex[c.id]||0),0);
+  const remaining   = monthBudget - monthSpent;
+  const overCount   = CATS.filter(c=>(+ex[c.id]||0)>(+bu[c.id]||0) && (+bu[c.id]||0)>0).length;
+
+  document.getElementById("summary-cards").innerHTML = [
+    {label:"Budget",    val:fmt(monthBudget), color:"var(--accent)"},
+    {label:"Spent",     val:fmt(monthSpent),  color:"var(--yellow)"},
+    {label:"Remaining", val:fmt(remaining),   color:remaining>=0?"var(--green)":"var(--red)"},
+    {label:"Over Budget",val:`${overCount} cat`,color:"var(--red)"},
+  ].map(s=>`
+    <div class="summary-card">
+      <div class="s-label">${s.label}</div>
+      <div class="s-value" style="color:${s.color}">${s.val}</div>
+    </div>`).join("");
+
+  document.getElementById("cat-cards").innerHTML = CATS.map(c=>{
+    const spent  = +ex[c.id]||0;
+    const budget = +bu[c.id]||0;
+    const over   = budget>0 && spent>budget;
+    const p      = pct(spent, budget);
+    return `
+      <div class="cat-card ${over?'over':''}">
+        <div class="cat-header">
+          <div class="cat-name">${c.label}</div>
+          ${over?'<span class="over-badge">OVER</span>':''}
+        </div>
+        <div class="cat-amounts">
+          <span class="spent" style="color:${over?'var(--red)':'var(--fg)'}">Spent: ${fmt(spent)}</span>
+          <span>Budget: ${budget?fmt(budget):'—'}</span>
+        </div>
+        ${progressBar(p, over?'var(--red)':c.color)}
+        <div class="pct-label">${budget?p.toFixed(0)+'% used':'No budget set'}</div>
+      </div>`;
+  }).join("");
+
+  renderTxnList();
+}
+
+function selectMonth(i) { currentMonth=i; renderDashboard(); }
+
+// ── Transaction List ──────────────────────────────────────────────────────────
+
+function renderTxnList() {
+  const txns = loadTxns().filter(t => t.monthIndex === currentMonth);
+  const container = document.getElementById("txn-list");
+  if (!txns.length) {
+    container.innerHTML = `<div class="txn-empty">No transactions for ${MONTHS[currentMonth]} yet</div>`;
+    return;
+  }
+  const cat = (label) => CATS.find(c=>c.label===label) || {color:"var(--fg2)"};
+  container.innerHTML = txns.map(t => {
+    const c = cat(t.cat);
+    const firstChar = t.cat.trim().charAt(0);
+    return `
+      <div class="txn-row">
+        <div class="txn-icon">${firstChar}</div>
+        <div class="txn-body">
+          <div class="txn-desc">${escHtml(t.desc || t.cat)}</div>
+          <div class="txn-meta">${t.cat} · ${formatDate(t.date)}</div>
+        </div>
+        <div class="txn-amount">${fmt(t.amount)}</div>
+        <button class="txn-delete" onclick="removeTxn(${t.id})" title="Delete">✕</button>
+      </div>`;
+  }).join("");
+}
+
+function removeTxn(id) {
+  const txn = loadTxns().find(t=>t.id===id);
+  if (!txn) return;
+  // Subtract from aggregated expenses
+  const cid = CATS.find(c=>c.label===txn.cat)?.id;
+  if (cid && data.expenses[txn.monthIndex]) {
+    data.expenses[txn.monthIndex][cid] = Math.max(0,
+      Math.round(((+data.expenses[txn.monthIndex][cid]) - txn.amount)*100)/100
+    );
+    saveData();
+  }
+  deleteTxn(id);
+  showToast("Transaction removed");
+  renderTab(currentTab);
+}
+
+function formatDate(iso) {
+  try {
+    const d = new Date(iso);
+    return d.toLocaleDateString("en-IN",{day:"numeric",month:"short",year:"numeric"});
+  } catch(e) { return iso; }
+}
+
+function escHtml(s) {
+  return String(s).replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;");
+}
+
+// ── Export to Excel ───────────────────────────────────────────────────────────
+
+function exportToExcel() {
+  const txns = loadTxns();
+  if (!txns.length) { showToast("No transactions to export", "error"); return; }
+
+  const rows = [["Date","Description","Category","Amount (₹)"]];
+  // Sort oldest first
+  const sorted = [...txns].sort((a,b)=> new Date(a.date) - new Date(b.date));
+  sorted.forEach(t => {
+    rows.push([
+      formatDate(t.date),
+      t.desc || "",
+      t.cat,
+      +t.amount
+    ]);
+  });
+
+  const ws = XLSX.utils.aoa_to_sheet(rows);
+
+  // Column widths
+  ws["!cols"] = [
+    { wch: 16 },  // Date
+    { wch: 36 },  // Description
+    { wch: 22 },  // Category
+    { wch: 14 },  // Amount
+  ];
+
+  // Header style (bold) — basic formatting
+  ["A1","B1","C1","D1"].forEach(cell => {
+    if (ws[cell]) {
+      ws[cell].s = { font: { bold: true, name: "Arial" }, fill: { fgColor: { rgb: "1A1A2E" } } };
+    }
+  });
+
+  const wb = XLSX.utils.book_new();
+  XLSX.utils.book_append_sheet(wb, ws, "Transactions");
+
+  // Summary sheet
+  const summary = [["Category","Total Spent (₹)"]];
+  CATS.forEach(c => {
+    const total = MONTHS.reduce((_,__,mi) => _ + (+data.expenses[mi][c.id]||0), 0);
+    if (total > 0) summary.push([c.label, total]);
+  });
+  const ws2 = XLSX.utils.aoa_to_sheet(summary);
+  ws2["!cols"] = [{ wch: 22 }, { wch: 18 }];
+  XLSX.utils.book_append_sheet(wb, ws2, "Category Summary");
+
+  const year = new Date().getFullYear();
+  XLSX.writeFile(wb, `SpendWise_${year}.xlsx`);
+  showToast("Excel exported! 🎉");
+  logAlert(`📊 Exported ${sorted.length} transactions to Excel`);
+}
+
+// ── Budgets ───────────────────────────────────────────────────────────────────
+
+function renderBudgets() {
+  document.getElementById("budget-cards").innerHTML = CATS.map(c=>`
+    <div class="budget-card">
+      <label>${c.label}</label>
+      <div class="input-row">
+        <span>₹</span>
+        <input type="number" inputmode="decimal" id="bi-${c.id}"
+          value="${data.budgets[c.id]||''}"
+          placeholder="Monthly budget" step="0.01"
+          oninput="updateBudgetTotal()"/>
+      </div>
+      <div class="annual-hint" id="ah-${c.id}">
+        ${data.budgets[c.id]?'Annual: '+fmt((+data.budgets[c.id])*12):'Annual: —'}
+      </div>
+    </div>`).join("");
+
+  CATS.forEach(c=>{
+    const el = document.getElementById("bi-"+c.id);
+    if (!el) return;
+    el.addEventListener("input", ()=>{
+      const v = parseFloat(el.value);
+      document.getElementById("ah-"+c.id).textContent = v>0 ? "Annual: "+fmt(v*12) : "Annual: —";
+    });
+  });
+  updateBudgetTotal();
+}
+
+function updateBudgetTotal() {
+  let total=0;
+  CATS.forEach(c=>{ const el=document.getElementById("bi-"+c.id); if(el){ total+=parseFloat(el.value)||0; }});
+  document.getElementById("budget-total-val").textContent = fmt(total);
+  document.getElementById("budget-annual-val").textContent = fmt(total*12);
+}
+
+function saveBudgets() {
+  CATS.forEach(c=>{
+    const el = document.getElementById("bi-"+c.id);
+    data.budgets[c.id] = parseFloat(el?.value)||0;
+  });
+  saveData();
+  showToast("Budgets saved!");
+}
+
+// ── Custom Category Management ────────────────────────────────────────────────
+
+const EMOJI_RE = /^(\p{Emoji_Presentation}|\p{Extended_Pictographic})/u;
+
+function renderCatManager() {
+  const list = document.getElementById("cat-manager-list");
+  if (!CATS.length) {
+    list.innerHTML = `<div style="padding:16px;text-align:center;color:var(--fg2);font-size:13px">No categories yet. Add one below.</div>`;
+    return;
+  }
+  list.innerHTML = CATS.map((c,i) => `
+    <div class="cat-manage-row">
+      <div class="cat-color-dot" style="background:${c.color}"></div>
+      <div class="cat-manage-label">${escHtml(c.label)}</div>
+      <button class="cat-del-btn" onclick="removeCategory('${c.id}')" title="Delete">✕</button>
+    </div>`).join("");
+}
+
+function addCategory() {
+  const input = document.getElementById("new-cat-input");
+  const label = input.value.trim();
+  if (!label) { showToast("Enter a category name", "error"); return; }
+
+  // Generate ID from label (slug)
+  const id = "cat_" + label.toLowerCase().replace(/[^a-z0-9]/g,"_").slice(0,20) + "_" + Date.now().toString(36);
+  const color = CAT_PALETTE[CATS.length % CAT_PALETTE.length];
+
+  CATS.push({ id, label, color });
+  saveCats(CATS);
+
+  // Make sure expenses object has this new category for all months
+  for (let i=0;i<12;i++) {
+    if (!data.expenses[i]) data.expenses[i] = {};
+    if (data.expenses[i][id] === undefined) data.expenses[i][id] = 0;
+  }
+  if (data.budgets[id] === undefined) data.budgets[id] = 0;
+  saveData();
+
+  input.value = "";
+  currentYearCat = CATS[0]?.id || "";
+  renderCatManager();
+  showToast(`"${label}" added!`);
+}
+
+function removeCategory(id) {
+  const c = CATS.find(c=>c.id===id);
+  if (!c) return;
+  if (!confirm(`Delete category "${c.label}"?\nAll budget & expense data for this category will be removed.`)) return;
+
+  CATS = CATS.filter(c=>c.id!==id);
+  saveCats(CATS);
+
+  delete data.budgets[id];
+  for (let i=0;i<12;i++) { if(data.expenses[i]) delete data.expenses[i][id]; }
+  saveData();
+
+  currentYearCat = CATS[0]?.id || "";
+  renderCatManager();
+  showToast(`Category removed`);
+}
+
+// ── Yearly ────────────────────────────────────────────────────────────────────
+
+function renderYearly() {
+  const yearBudget = CATS.reduce((s,c)=>s+(+data.budgets[c.id]||0)*12,0);
+  const yearSpent  = CATS.reduce((s,c)=>s+MONTHS.reduce((ss,_,mi)=>ss+(+data.expenses[mi]?.[c.id]||0),0),0);
+  const remaining  = yearBudget - yearSpent;
+
+  document.getElementById("year-summary-bar").innerHTML = [
+    {label:"Annual Budget",val:fmt(yearBudget),color:"var(--accent)"},
+    {label:"Total Spent",  val:fmt(yearSpent), color:"var(--yellow)"},
+    {label:"Remaining",    val:fmt(remaining), color:remaining>=0?"var(--green)":"var(--red)"},
+    {label:"Categories",   val:CATS.length+" cat",color:"var(--fg2)"},
+  ].map(s=>`
+    <div class="summary-card">
+      <div class="s-label">${s.label}</div>
+      <div class="s-value" style="color:${s.color}">${s.val}</div>
+    </div>`).join("");
+
+  if (!currentYearCat || !CATS.find(c=>c.id===currentYearCat)) {
+    currentYearCat = CATS[0]?.id || "";
   }
 
-  const overage = spent - budget;
-  const params = {
-    to_email: cfg.email,
-    category: catLabel,
-    month:    monthName,
-    spent:    fmt(spent),
-    budget:   fmt(budget),
-    overage:  fmt(overage),
-  };
+  document.getElementById("cat-pills").innerHTML = CATS.map(c=>`
+    <button class="cat-pill ${c.id===currentYearCat?'active':''}"
+      style="${c.id===currentYearCat?`background:${c.color}33;border-color:${c.color}88;color:${c.color}`:''}"
+      onclick="selectYearCat('${c.id}')">${c.label}</button>`
+  ).join("");
 
-  try {
-    await emailjs.send(cfg.service, cfg.template, params);
-    const msg = `Alert sent: ${catLabel} exceeded budget in ${monthName} (spent ${fmt(spent)}, budget ${fmt(budget)})`;
-    logAlert("✅ " + msg);
-    console.log(msg);
-  } catch(err) {
-    const msg = `Failed to send alert for ${catLabel}: ${err.text||err}`;
-    logAlert("❌ " + msg);
-    console.error(msg);
+  renderYearDetail();
+  renderYearTable();
+}
+
+function selectYearCat(id) { currentYearCat=id; renderYearly(); }
+
+function renderYearDetail() {
+  const c = CATS.find(c=>c.id===currentYearCat);
+  if (!c) return;
+  const mb = +data.budgets[c.id]||0;
+  const ys = MONTHS.reduce((s,_,i)=>s+(+data.expenses[i]?.[c.id]||0),0);
+  const bal = mb*12 - ys;
+
+  document.getElementById("year-mini-stats").innerHTML = [
+    {label:"Month Budget",val:fmt(mb),   color:"var(--accent)"},
+    {label:"Year Budget", val:fmt(mb*12),color:"var(--accent2)"},
+    {label:"Year Spent",  val:fmt(ys),   color:"var(--yellow)"},
+    {label:"Balance",     val:fmt(bal),  color:bal>=0?"var(--green)":"var(--red)"},
+  ].map(s=>`
+    <div class="mini-stat">
+      <div class="ms-label">${s.label}</div>
+      <div class="ms-val" style="color:${s.color}">${s.val}</div>
+    </div>`).join("");
+
+  document.getElementById("year-months").innerHTML = MONTHS.map((m,mi)=>{
+    const spent = +data.expenses[mi]?.[c.id]||0;
+    const over  = mb>0 && spent>mb;
+    const p     = pct(spent,mb);
+    return `
+      <div class="year-month-row">
+        <div class="ym-label">${m}</div>
+        <div class="ym-bar">${progressBar(p, over?'var(--red)':c.color)}</div>
+        <div class="ym-spent" style="color:${over?'var(--red)':'var(--fg)'}">${fmt(spent)}</div>
+        <div class="ym-pct">${mb?p.toFixed(0)+'%':'—'}</div>
+      </div>`;
+  }).join("");
+}
+
+function renderYearTable() {
+  let totalSpent=0, totalBudget=0;
+  const rows = CATS.map(c=>{
+    const mb = +data.budgets[c.id]||0;
+    const ys = MONTHS.reduce((s,_,i)=>s+(+data.expenses[i]?.[c.id]||0),0);
+    const bal = mb*12 - ys;
+    totalSpent  += ys;
+    totalBudget += mb*12;
+    const balColor = mb?(bal>=0?'var(--green)':'var(--red)'):'var(--fg2)';
+    return `
+      <div class="yst-row">
+        <div>${escHtml(c.label)}</div>
+        <div class="yst-right">${fmt(ys)}</div>
+        <div class="yst-right" style="color:${balColor};font-weight:700">${mb?fmt(bal):'—'}</div>
+      </div>`;
+  }).join("");
+
+  const totalBal = totalBudget - totalSpent;
+  document.getElementById("year-table-rows").innerHTML = rows + `
+    <div class="yst-row total-row">
+      <div>TOTAL</div>
+      <div class="yst-right" style="color:var(--yellow)">${fmt(totalSpent)}</div>
+      <div class="yst-right" style="color:${totalBal>=0?'var(--green)':'var(--red)'}">${fmt(totalBal)}</div>
+    </div>`;
+}
+
+// ── Modal ─────────────────────────────────────────────────────────────────────
+
+function openModal() {
+  document.getElementById("m-month").innerHTML =
+    MONTHS.map((m,i)=>`<option value="${i}" ${i===currentMonth?'selected':''}>${m}</option>`).join("");
+  document.getElementById("m-cat").innerHTML =
+    CATS.map(c=>`<option value="${c.id}">${escHtml(c.label)}</option>`).join("");
+  document.getElementById("m-amount").value = "";
+  document.getElementById("m-desc").value = "";
+  document.getElementById("modal-overlay").classList.add("open");
+  setTimeout(()=>document.getElementById("m-desc").focus(), 300);
+}
+
+function closeModal() {
+  document.getElementById("modal-overlay").classList.remove("open");
+}
+
+function closeModalOutside(e) {
+  if (e.target === document.getElementById("modal-overlay")) closeModal();
+}
+
+function submitExpense() {
+  const amount = parseFloat(document.getElementById("m-amount").value);
+  if (!amount || amount <= 0) { showToast("Enter a valid amount","error"); return; }
+  const mi   = +document.getElementById("m-month").value;
+  const cid  = document.getElementById("m-cat").value;
+  const desc = document.getElementById("m-desc").value.trim();
+  const cat  = CATS.find(c=>c.id===cid);
+
+  if (!cat) { showToast("Select a valid category","error"); return; }
+
+  // Aggregate into expenses
+  if (!data.expenses[mi]) data.expenses[mi] = {};
+  const newSpent = Math.round(((+data.expenses[mi][cid]||0) + amount)*100)/100;
+  data.expenses[mi][cid] = newSpent;
+  saveData();
+
+  // Log detailed transaction
+  const today = new Date().toISOString().slice(0,10);
+  addTxn(today, desc || cat.label, cat.label, amount, mi);
+
+  closeModal();
+  showToast("Expense added! 🎉");
+  renderTab(currentTab);
+  setTimeout(()=> checkBudgetAlerts(mi, cid, newSpent), 300);
+}
+
+// ── Settings ──────────────────────────────────────────────────────────────────
+
+function renderSettings() {
+  document.getElementById("cfg-pubkey").value   = cfg.pubkey   || "";
+  document.getElementById("cfg-service").value  = cfg.service  || "";
+  document.getElementById("cfg-template").value = cfg.template || "";
+  document.getElementById("cfg-email").value    = cfg.email    || "";
+  document.getElementById("cfg-enabled").checked = cfg.enabled !== false;
+  document.getElementById("cfg-once").checked    = cfg.once    !== false;
+
+  renderCatManager();
+
+  const log = loadAlertLog();
+  const container = document.getElementById("alert-log-container");
+  if (!log.length) {
+    container.innerHTML = `<div class="alert-log"><div class="log-empty">No alerts sent yet</div></div>`;
+  } else {
+    container.innerHTML = `<div class="alert-log">` +
+      log.map(e=>`<div class="log-row"><div class="log-time">${e.time}</div><div class="log-msg">${e.msg}</div></div>`).join("") +
+      `</div>`;
   }
 }
 
@@ -609,8 +1169,8 @@ async function sendTestEmail() {
   statusEl.textContent = "Sending…";
   statusEl.style.display = "block";
 
-  const pk = document.getElementById("cfg-pubkey").value.trim();
-  const sv = document.getElementById("cfg-service").value.trim();
+  const pk  = document.getElementById("cfg-pubkey").value.trim();
+  const sv  = document.getElementById("cfg-service").value.trim();
   const tpl = document.getElementById("cfg-template").value.trim();
   const em  = document.getElementById("cfg-email").value.trim();
 
@@ -653,302 +1213,41 @@ function saveSettings() {
   showToast("Settings saved!");
 }
 
-function renderSettings() {
-  document.getElementById("cfg-pubkey").value   = cfg.pubkey   || "";
-  document.getElementById("cfg-service").value  = cfg.service  || "";
-  document.getElementById("cfg-template").value = cfg.template || "";
-  document.getElementById("cfg-email").value    = cfg.email    || "";
-  document.getElementById("cfg-enabled").checked = cfg.enabled !== false;
-  document.getElementById("cfg-once").checked    = cfg.once    !== false;
+// ── Over-budget check & alert ─────────────────────────────────────────────────
 
-  const log = loadAlertLog();
-  const container = document.getElementById("alert-log-container");
-  if (!log.length) {
-    container.innerHTML = `<div class="alert-log"><div class="log-empty">No alerts sent yet</div></div>`;
-  } else {
-    container.innerHTML = `<div class="alert-log">` +
-      log.map(e=>`<div class="log-row"><div class="log-time">${e.time}</div><div class="log-msg">${e.msg}</div></div>`).join("") +
-      `</div>`;
+async function sendEmailAlert(catLabel, monthName, spent, budget) {
+  if (!cfg.enabled) return;
+  if (!cfg.pubkey || !cfg.service || !cfg.template || !cfg.email) return;
+  if (cfg.once) {
+    const key = `spendwise_alerted_${new Date().getFullYear()}_${monthName}_${catLabel}`;
+    if (localStorage.getItem(key)) return;
+    localStorage.setItem(key, "1");
+  }
+  const overage = spent - budget;
+  const params = {
+    to_email: cfg.email, category: catLabel, month: monthName,
+    spent: fmt(spent), budget: fmt(budget), overage: fmt(overage),
+  };
+  try {
+    await emailjs.send(cfg.service, cfg.template, params);
+    logAlert(`✅ Alert sent: ${catLabel} exceeded budget in ${monthName}`);
+  } catch(err) {
+    logAlert(`❌ Failed to send alert for ${catLabel}: ${err.text||err}`);
   }
 }
 
-// ── Over-budget check & alert ─────────────────────────────────────────────────
-
 function checkBudgetAlerts(mi, cid, newSpent) {
-  const budget = +data.budgets[cid];
+  const budget = +data.budgets[cid]||0;
   if (budget <= 0 || newSpent <= budget) return;
-
   const cat = CATS.find(c=>c.id===cid);
   const monthName = MONTHS[mi];
-
-  // In-app banner
   document.getElementById("ab-title").textContent = "⚠️ Budget Exceeded!";
   document.getElementById("ab-body").textContent =
-    `${cat.label} — ${monthName}: spent ${fmt(newSpent)} vs budget ${fmt(budget)} (${fmt(newSpent-budget)} over)`;
+    `${cat?.label} — ${monthName}: spent ${fmt(newSpent)} vs budget ${fmt(budget)} (${fmt(newSpent-budget)} over)`;
   const banner = document.getElementById("alert-banner");
   banner.classList.add("show");
   setTimeout(()=>banner.classList.remove("show"), 6000);
-
-  // Email alert
-  sendEmailAlert(cat.label, monthName, newSpent, budget);
-}
-
-// ── App state ─────────────────────────────────────────────────────────────────
-
-let data = loadData();
-let currentTab = "dashboard";
-let currentMonth = new Date().getMonth();
-let currentYearCat = CATS[0].id;
-
-// ── Helpers ───────────────────────────────────────────────────────────────────
-
-const fmt = n => "₹" + (+n).toLocaleString("en-IN",{minimumFractionDigits:2,maximumFractionDigits:2});
-const pct = (s,b) => b>0 ? Math.min(s/b*100,100) : 0;
-
-function showToast(msg, type="success") {
-  const t = document.getElementById("toast");
-  t.textContent = msg;
-  t.className = type === "error" ? "error show" : "show";
-  clearTimeout(window._toastTimer);
-  window._toastTimer = setTimeout(()=> t.className="", 2500);
-}
-
-function progressBar(value, color) {
-  return `<div class="progress-track"><div class="progress-fill" style="width:${value}%;background:${color}"></div></div>`;
-}
-
-// ── Tab switching ─────────────────────────────────────────────────────────────
-
-function showTab(tab) {
-  document.querySelectorAll(".tab").forEach(t=>t.classList.remove("active"));
-  document.querySelectorAll(".nav-btn").forEach(b=>b.classList.remove("active"));
-  document.getElementById("tab-"+tab).classList.add("active");
-  document.getElementById("nav-"+tab).classList.add("active");
-  currentTab = tab;
-  renderTab(tab);
-}
-
-function renderTab(tab) {
-  if (tab==="dashboard") renderDashboard();
-  if (tab==="budgets")   renderBudgets();
-  if (tab==="yearly")    renderYearly();
-  if (tab==="settings")  renderSettings();
-}
-
-// ── Dashboard ─────────────────────────────────────────────────────────────────
-
-function renderDashboard() {
-  const mp = document.getElementById("month-pills");
-  mp.innerHTML = MONTHS.map((m,i)=>
-    `<button class="month-pill ${i===currentMonth?'active':''}" onclick="selectMonth(${i})">${m}</button>`
-  ).join("");
-
-  const ex = data.expenses[currentMonth];
-  const bu = data.budgets;
-  const monthBudget = CATS.reduce((s,c)=>s+(+bu[c.id]),0);
-  const monthSpent  = CATS.reduce((s,c)=>s+(+ex[c.id]),0);
-  const remaining   = monthBudget - monthSpent;
-  const overCount   = CATS.filter(c=>(+ex[c.id])>(+bu[c.id]) && (+bu[c.id])>0).length;
-
-  document.getElementById("summary-cards").innerHTML = [
-    {label:"Budget",    val:fmt(monthBudget), color:"var(--accent)"},
-    {label:"Spent",     val:fmt(monthSpent),  color:"var(--yellow)"},
-    {label:"Remaining", val:fmt(remaining),   color:remaining>=0?"var(--green)":"var(--red)"},
-    {label:"Over Budget",val:`${overCount} cat`,color:"var(--red)"},
-  ].map(s=>`
-    <div class="summary-card">
-      <div class="s-label">${s.label}</div>
-      <div class="s-value" style="color:${s.color}">${s.val}</div>
-    </div>`).join("");
-
-  document.getElementById("cat-cards").innerHTML = CATS.map(c=>{
-    const spent  = +ex[c.id];
-    const budget = +bu[c.id];
-    const over   = budget>0 && spent>budget;
-    const p      = pct(spent, budget);
-    return `
-      <div class="cat-card ${over?'over':''}">
-        <div class="cat-header">
-          <div class="cat-name">${c.label}</div>
-          ${over?'<span class="over-badge">OVER</span>':''}
-        </div>
-        <div class="cat-amounts">
-          <span class="spent" style="color:${over?'var(--red)':'var(--fg)'}">Spent: ${fmt(spent)}</span>
-          <span>Budget: ${budget?fmt(budget):'—'}</span>
-        </div>
-        ${progressBar(p, over?'var(--red)':c.color)}
-        <div class="pct-label">${budget?p.toFixed(0)+'% used':'No budget set'}</div>
-      </div>`;
-  }).join("");
-}
-
-function selectMonth(i) { currentMonth=i; renderDashboard(); }
-
-// ── Budgets ───────────────────────────────────────────────────────────────────
-
-function renderBudgets() {
-  document.getElementById("budget-cards").innerHTML = CATS.map(c=>`
-    <div class="budget-card">
-      <label>${c.label}</label>
-      <div class="input-row">
-        <span>₹</span>
-        <input type="number" inputmode="decimal" id="bi-${c.id}"
-          value="${data.budgets[c.id]||''}"
-          placeholder="Monthly budget" step="0.01"
-          oninput="updateBudgetTotal()"/>
-      </div>
-      <div class="annual-hint" id="ah-${c.id}">
-        ${data.budgets[c.id]?'Annual: '+fmt((+data.budgets[c.id])*12):'Annual: —'}
-      </div>
-    </div>`).join("");
-
-  CATS.forEach(c=>{
-    const el = document.getElementById("bi-"+c.id);
-    el.addEventListener("input", ()=>{
-      const v = parseFloat(el.value);
-      document.getElementById("ah-"+c.id).textContent = v>0 ? "Annual: "+fmt(v*12) : "Annual: —";
-    });
-  });
-  updateBudgetTotal();
-}
-
-function updateBudgetTotal() {
-  let total=0;
-  CATS.forEach(c=>{ const el=document.getElementById("bi-"+c.id); if(el){ total+=parseFloat(el.value)||0; }});
-  document.getElementById("budget-total-val").textContent = fmt(total);
-  document.getElementById("budget-annual-val").textContent = fmt(total*12);
-}
-
-function saveBudgets() {
-  CATS.forEach(c=>{
-    const el = document.getElementById("bi-"+c.id);
-    data.budgets[c.id] = parseFloat(el?.value)||0;
-  });
-  saveData();
-  showToast("Budgets saved!");
-}
-
-// ── Yearly ────────────────────────────────────────────────────────────────────
-
-function renderYearly() {
-  const yearBudget = CATS.reduce((s,c)=>s+(+data.budgets[c.id])*12,0);
-  const yearSpent  = CATS.reduce((s,c)=>s+MONTHS.reduce((ss,_,mi)=>ss+(+data.expenses[mi][c.id]),0),0);
-  const remaining  = yearBudget - yearSpent;
-
-  document.getElementById("year-summary-bar").innerHTML = [
-    {label:"Annual Budget",val:fmt(yearBudget),color:"var(--accent)"},
-    {label:"Total Spent",  val:fmt(yearSpent), color:"var(--yellow)"},
-    {label:"Remaining",    val:fmt(remaining), color:remaining>=0?"var(--green)":"var(--red)"},
-    {label:"Categories",   val:CATS.length+" cat",color:"var(--fg2)"},
-  ].map(s=>`
-    <div class="summary-card">
-      <div class="s-label">${s.label}</div>
-      <div class="s-value" style="color:${s.color}">${s.val}</div>
-    </div>`).join("");
-
-  document.getElementById("cat-pills").innerHTML = CATS.map(c=>`
-    <button class="cat-pill ${c.id===currentYearCat?'active':''}"
-      style="${c.id===currentYearCat?`background:${c.color}33;border-color:${c.color}88;color:${c.color}`:''}",
-      onclick="selectYearCat('${c.id}')">${c.label}</button>`
-  ).join("");
-
-  renderYearDetail();
-  renderYearTable();
-}
-
-function selectYearCat(id) { currentYearCat=id; renderYearly(); }
-
-function renderYearDetail() {
-  const c = CATS.find(c=>c.id===currentYearCat);
-  const mb = +data.budgets[c.id];
-  const ys = MONTHS.reduce((s,_,i)=>s+(+data.expenses[i][c.id]),0);
-  const bal = mb*12 - ys;
-
-  document.getElementById("year-mini-stats").innerHTML = [
-    {label:"Month Budget",val:fmt(mb),   color:"var(--accent)"},
-    {label:"Year Budget", val:fmt(mb*12),color:"var(--accent2)"},
-    {label:"Year Spent",  val:fmt(ys),   color:"var(--yellow)"},
-    {label:"Balance",     val:fmt(bal),  color:bal>=0?"var(--green)":"var(--red)"},
-  ].map(s=>`
-    <div class="mini-stat">
-      <div class="ms-label">${s.label}</div>
-      <div class="ms-val" style="color:${s.color}">${s.val}</div>
-    </div>`).join("");
-
-  document.getElementById("year-months").innerHTML = MONTHS.map((m,mi)=>{
-    const spent = +data.expenses[mi][c.id];
-    const over  = mb>0 && spent>mb;
-    const p     = pct(spent,mb);
-    return `
-      <div class="year-month-row">
-        <div class="ym-label">${m}</div>
-        <div class="ym-bar">${progressBar(p, over?'var(--red)':c.color)}</div>
-        <div class="ym-spent" style="color:${over?'var(--red)':'var(--fg)'}">${fmt(spent)}</div>
-        <div class="ym-pct">${mb?p.toFixed(0)+'%':'—'}</div>
-      </div>`;
-  }).join("");
-}
-
-function renderYearTable() {
-  let totalSpent=0, totalBudget=0;
-  const rows = CATS.map(c=>{
-    const mb = +data.budgets[c.id];
-    const ys = MONTHS.reduce((s,_,i)=>s+(+data.expenses[i][c.id]),0);
-    const bal = mb*12 - ys;
-    totalSpent  += ys;
-    totalBudget += mb*12;
-    const balColor = mb?(bal>=0?'var(--green)':'var(--red)'):'var(--fg2)';
-    return `
-      <div class="yst-row">
-        <div>${c.label}</div>
-        <div class="yst-right">${fmt(ys)}</div>
-        <div class="yst-right" style="color:${balColor};font-weight:700">${mb?fmt(bal):'—'}</div>
-      </div>`;
-  }).join("");
-
-  const totalBal = totalBudget - totalSpent;
-  document.getElementById("year-table-rows").innerHTML = rows + `
-    <div class="yst-row total-row">
-      <div>TOTAL</div>
-      <div class="yst-right" style="color:var(--yellow)">${fmt(totalSpent)}</div>
-      <div class="yst-right" style="color:${totalBal>=0?'var(--green)':'var(--red)'}">${fmt(totalBal)}</div>
-    </div>`;
-}
-
-// ── Modal ─────────────────────────────────────────────────────────────────────
-
-function openModal() {
-  document.getElementById("m-month").innerHTML =
-    MONTHS.map((m,i)=>`<option value="${i}" ${i===currentMonth?'selected':''}>${m}</option>`).join("");
-  document.getElementById("m-cat").innerHTML =
-    CATS.map(c=>`<option value="${c.id}">${c.label}</option>`).join("");
-  document.getElementById("m-amount").value = "";
-  document.getElementById("m-note").value = "";
-  document.getElementById("modal-overlay").classList.add("open");
-  setTimeout(()=>document.getElementById("m-amount").focus(),300);
-}
-
-function closeModal() {
-  document.getElementById("modal-overlay").classList.remove("open");
-}
-
-function closeModalOutside(e) {
-  if (e.target === document.getElementById("modal-overlay")) closeModal();
-}
-
-function submitExpense() {
-  const amount = parseFloat(document.getElementById("m-amount").value);
-  if (!amount || amount <= 0) { showToast("Enter a valid amount","error"); return; }
-  const mi  = +document.getElementById("m-month").value;
-  const cid = document.getElementById("m-cat").value;
-  const newSpent = Math.round(((+data.expenses[mi][cid]) + amount)*100)/100;
-  data.expenses[mi][cid] = newSpent;
-  saveData();
-  closeModal();
-  showToast("Expense added! 🎉");
-  renderTab(currentTab);
-  // Check budget alert AFTER render
-  setTimeout(()=> checkBudgetAlerts(mi, cid, newSpent), 300);
+  sendEmailAlert(cat?.label, monthName, newSpent, budget);
 }
 
 // ── Init ──────────────────────────────────────────────────────────────────────
