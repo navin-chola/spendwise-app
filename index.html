@@ -225,6 +225,19 @@
     #toast{position:fixed;bottom:calc(var(--safe-bottom) + 80px);left:50%;transform:translateX(-50%) translateY(20px);background:var(--green);color:#fff;padding:12px 24px;border-radius:12px;font-size:14px;font-weight:700;opacity:0;transition:all .3s;z-index:500;white-space:nowrap}
     #toast.error{background:var(--red)}
     #toast.show{opacity:1;transform:translateX(-50%) translateY(0)}
+    /* Reset confirm sheet */
+    .reset-warning{background:#ef444418;border:1px solid #ef444440;border-radius:14px;padding:16px;margin-bottom:20px;display:flex;gap:12px;align-items:flex-start}
+    .reset-warning-icon{font-size:28px;flex-shrink:0}
+    .reset-warning-text .rw-title{font-size:15px;font-weight:800;color:var(--red);margin-bottom:4px}
+    .reset-warning-text .rw-body{font-size:13px;color:var(--fg2);line-height:1.5}
+    .reset-month-label{text-align:center;font-size:22px;font-weight:800;color:var(--fg);margin-bottom:20px}
+    .reset-stats{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:20px}
+    .reset-stat{background:var(--bg3);border:1px solid var(--border);border-radius:12px;padding:12px;text-align:center}
+    .reset-stat-val{font-size:17px;font-weight:800;color:var(--yellow)}
+    .reset-stat-label{font-size:10px;font-weight:700;color:var(--fg2);text-transform:uppercase;margin-top:3px}
+    .reset-actions{display:flex;gap:10px}
+    .reset-cancel-btn{flex:1;background:var(--bg3);border:1px solid var(--border);color:var(--fg2);border-radius:14px;padding:14px;font-size:15px;font-weight:700;cursor:pointer}
+    .reset-confirm-btn{flex:1;background:linear-gradient(135deg,#ef4444,#dc2626);color:#fff;border:none;border-radius:14px;padding:14px;font-size:15px;font-weight:800;cursor:pointer}
   </style>
 </head>
 <body>
@@ -244,7 +257,10 @@
     <div class="txn-section">
       <div class="txn-section-header">
         <div class="txn-section-title">📋 Transactions</div>
-        <button class="export-btn" onclick="openExportSheet()">⬇ Export Excel</button>
+        <div style="display:flex;gap:8px">
+          <button class="export-btn" style="color:var(--red);border-color:#ef444440" onclick="openResetSheet()">🗑 Reset</button>
+          <button class="export-btn" onclick="openExportSheet()">⬇ Export</button>
+        </div>
       </div>
       <div class="txn-list" id="txn-list"></div>
     </div>
@@ -453,6 +469,26 @@
     </div>
 
     <button class="exp-cancel-btn" onclick="closeExportSheet()">Cancel</button>
+  </div>
+</div>
+
+<!-- ── RESET CONFIRM SHEET ────────────────────────────────────────────────── -->
+<div id="reset-overlay" class="overlay" onclick="if(event.target===this)closeResetSheet()">
+  <div class="sheet">
+    <div class="sheet-handle"></div>
+    <div class="reset-month-label" id="reset-month-label">Reset May</div>
+    <div class="reset-warning">
+      <div class="reset-warning-icon">⚠️</div>
+      <div class="reset-warning-text">
+        <div class="rw-title">This cannot be undone</div>
+        <div class="rw-body">All expenses and transactions for this month will be permanently deleted. Budgets are not affected.</div>
+      </div>
+    </div>
+    <div class="reset-stats" id="reset-stats"></div>
+    <div class="reset-actions">
+      <button class="reset-cancel-btn" onclick="closeResetSheet()">Cancel</button>
+      <button class="reset-confirm-btn" onclick="confirmReset()">🗑 Yes, Reset</button>
+    </div>
   </div>
 </div>
 
@@ -968,6 +1004,34 @@ function renderYearTable(){
   }).join("");
   const tb=tB-tS;
   document.getElementById("year-table-rows").innerHTML=rows+`<div class="yst-row total-row"><div>TOTAL</div><div class="yst-right" style="color:var(--yellow)">${fmt(tS)}</div><div class="yst-right" style="color:${tb>=0?'var(--green)':'var(--red)'}">${fmt(tb)}</div></div>`;
+}
+
+// ── Reset month ───────────────────────────────────────────────────────────────
+function openResetSheet(){
+  const txns = loadTxns().filter(t => t.monthIndex === currentMonth);
+  const total = txns.reduce((s,t) => s + t.amount, 0);
+  document.getElementById("reset-month-label").textContent = `Reset ${MONTHS[currentMonth]}`;
+  document.getElementById("reset-stats").innerHTML = [
+    {v: txns.length,  l: "Transactions"},
+    {v: fmt(total),   l: "Total spent"},
+  ].map(s => `<div class="reset-stat"><div class="reset-stat-val">${s.v}</div><div class="reset-stat-label">${s.l}</div></div>`).join("");
+  document.getElementById("reset-overlay").classList.add("open");
+}
+function closeResetSheet(){
+  document.getElementById("reset-overlay").classList.remove("open");
+}
+function confirmReset(){
+  // Remove all transactions for the current month
+  saveTxns(loadTxns().filter(t => t.monthIndex !== currentMonth));
+  // Zero out aggregated expenses for the current month
+  CATS.forEach(c => { if(data.expenses[currentMonth]) data.expenses[currentMonth][c.id] = 0; });
+  saveData();
+  // Clear any "already alerted" flags for this month so alerts can fire fresh
+  const yr = new Date().getFullYear();
+  CATS.forEach(c => localStorage.removeItem(`sw_alerted_${yr}_${MONTHS[currentMonth]}_${c.label}`));
+  closeResetSheet();
+  showToast(`${MONTHS[currentMonth]} reset ✓`);
+  renderDashboard();
 }
 
 // ── Init ──────────────────────────────────────────────────────────────────────
